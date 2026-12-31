@@ -114,6 +114,15 @@ python -m pytest tests -q
 Tests use mocked API/database boundaries where applicable; they do not require
 the live ACN API or write to a production database.
 
+## Continuous integration
+
+The Python CI workflow runs on pushes to `main`, pull requests targeting
+`main`, and when manually triggered. It installs the project dependencies
+and runs `python -m pytest tests -q` on an Ubuntu runner.
+
+The current tests use mocks where needed. They do not build the Docker image
+or verify running PostgreSQL, Airflow, or MLflow services.
+
 ## Public release notes
 
 No license has been selected yet. Confirm ownership and any third-party data or
