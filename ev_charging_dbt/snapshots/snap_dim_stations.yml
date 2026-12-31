@@ -1,0 +1,38 @@
+version: 2
+
+snapshots:
+  - name: snap_dim_stations
+    description: >
+      Slowly changing dimension snapshot retaining prior values when a
+      station's space, site, cluster, or timezone attributes change.
+    columns:
+      - name: dbt_scd_id
+        description: dbt-generated identifier for each historical version.
+        tests:
+          - not_null
+          - unique
+
+      - name: station_id
+        description: Station natural key shared by all historical versions.
+        tests:
+          - not_null
+
+      - name: space_id
+        description: Parking-space attribute for this station version.
+
+      - name: site_id
+        description: Site attribute for this station version.
+
+      - name: cluster_id
+        description: Cluster attribute for this station version.
+
+      - name: timezone
+        description: IANA timezone attribute for this station version.
+
+      - name: dbt_valid_from
+        description: Start timestamp for this historical version.
+        tests:
+          - not_null
+
+      - name: dbt_valid_to
+        description: End timestamp; NULL for the current version.

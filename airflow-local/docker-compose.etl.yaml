@@ -1,0 +1,38 @@
+secrets:
+  etl_env:
+    file: ../.env
+
+services:
+  airflow-worker:
+    image: ev-charging-airflow-etl:3.4.1
+    build:
+      context: .
+      dockerfile: Dockerfile.etl
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DBT_PROFILES_DIR: /opt/airflow/dbt-profiles
+      DBT_PROFILE_HOST: host.docker.internal
+    secrets:
+      - etl_env
+    volumes:
+      - ./etl_runner.py:/opt/airflow/etl_runner.py:ro
+      - ../../.dbt/profiles.yml:/opt/airflow/dbt-profiles/profiles.yml:ro
+      - ../ingest_full.py:/opt/ev_charging/ingest_full.py:ro
+      - ../ingest_incremental.py:/opt/ev_charging/ingest_incremental.py:ro
+      - ../transform.py:/opt/ev_charging/transform.py:ro
+      - ../load.py:/opt/ev_charging/load.py:ro
+      - ../database.py:/opt/ev_charging/database.py:ro
+      - ../data/raw:/opt/ev_charging/data/raw:ro
+      - ../data/raw_full:/opt/ev_charging/data/raw_full
+      - ../data/raw_incremental:/opt/ev_charging/data/raw_incremental
+      - ../data/processed:/opt/ev_charging/data/processed
+      - ../ev_charging_dbt/dbt_project.yml:/opt/ev_charging_dbt/dbt_project.yml:ro
+      - ../ev_charging_dbt/models:/opt/ev_charging_dbt/models:ro
+      - ../ev_charging_dbt/analyses:/opt/ev_charging_dbt/analyses:ro
+      - ../ev_charging_dbt/seeds:/opt/ev_charging_dbt/seeds:ro
+      - ../ev_charging_dbt/macros:/opt/ev_charging_dbt/macros:ro
+      - ../ev_charging_dbt/snapshots:/opt/ev_charging_dbt/snapshots:ro
+      - ../ev_charging_dbt/tests:/opt/ev_charging_dbt/tests:ro
+      - ../ev_charging_dbt/target:/opt/ev_charging_dbt/target
+      - ../ev_charging_dbt/logs:/opt/ev_charging_dbt/logs

@@ -1,0 +1,213 @@
+version: 2
+
+models:
+  - name: dim_stations
+    description: >
+      Station dimension with exactly one row per station_id. Descriptive
+      attributes are taken from the most recent session observed for the
+      station.
+    columns:
+      - name: station_id
+        description: Natural key identifying one charging station.
+        tests:
+          - not_null
+          - unique
+
+      - name: space_id
+        description: Parking-space identifier from the station's most recent observed session.
+        tests:
+          - not_null
+
+      - name: site_id
+        description: ACN site identifier from the station's most recent observed session.
+        tests:
+          - not_null
+
+      - name: cluster_id
+        description: Station-cluster identifier from the station's most recent observed session.
+        tests:
+          - not_null
+
+      - name: timezone
+        description: IANA timezone from the station's most recent observed session.
+        tests:
+          - not_null
+
+  - name: dim_date
+    description: >
+      Calendar dimension containing one row for every date from the earliest
+      through the latest local connection date in the intermediate sessions.
+      Weekday numbers and week/year values use ISO conventions.
+    columns:
+      - name: date_day
+        description: Calendar date key.
+        tests:
+          - not_null
+          - unique
+
+      - name: year
+        description: Calendar year.
+        tests:
+          - not_null
+
+      - name: quarter
+        description: Calendar quarter, from 1 through 4.
+        tests:
+          - not_null
+
+      - name: month
+        description: Calendar month number, from 1 through 12.
+        tests:
+          - not_null
+
+      - name: month_name
+        description: Full month name.
+        tests:
+          - not_null
+
+      - name: day_of_month
+        description: Day of the month, from 1 through 31.
+        tests:
+          - not_null
+
+      - name: day_of_week
+        description: ISO weekday number, Monday 1 through Sunday 7.
+        tests:
+          - not_null
+
+      - name: day_name
+        description: Full weekday name.
+        tests:
+          - not_null
+
+      - name: week_of_year
+        description: ISO week number.
+        tests:
+          - not_null
+
+      - name: iso_year
+        description: ISO week-numbering year, which may differ from the calendar year.
+        tests:
+          - not_null
+
+      - name: day_type
+        description: Lowercase weekday or weekend classification.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['weekday', 'weekend']
+
+      - name: is_weekend
+        description: True for Saturday or Sunday.
+        tests:
+          - not_null
+
+      - name: month_start
+        description: First calendar date of the month.
+        tests:
+          - not_null
+
+  - name: fct_charging_sessions
+    description: >
+      Session-grain fact table with one row per charging session. Energy and
+      connection duration are additive across sessions; duration sums represent
+      occupied station-minutes. Session counts are additive by counting rows.
+      Average power and idle percentage are non-additive and should be
+      recalculated from their component measures at the desired aggregation
+      grain. Average energy per session is not stored; calculate it as total
+      energy divided by session count.
+    columns:
+      - name: session_id
+        description: Unique charging-session identifier and fact-row grain.
+        tests:
+          - not_null
+          - unique
+
+      - name: station_id
+        description: Station dimension key.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_stations')
+                field: station_id
+
+      - name: connection_date
+        description: Local connection date and date dimension key.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+
+      - name: connection_time
+        description: UTC timestamp when the vehicle connection began.
+        tests:
+          - not_null
+
+      - name: disconnect_time
+        description: UTC timestamp when the vehicle disconnected.
+        tests:
+          - not_null
+
+      - name: done_charging_time
+        description: UTC timestamp when charging completed, if recorded.
+
+      - name: connection_hour
+        description: Local hour of the connection, from 0 through 23.
+        tests:
+          - not_null
+
+      - name: energy_kwh
+        description: >
+          Energy delivered in kilowatt-hours. Additive across sessions; sum this
+          measure to calculate total delivered energy.
+        tests:
+          - not_null
+
+      - name: duration_minutes
+        description: >
+          Total connection duration in minutes. Additive across sessions and
+          represents total occupied station-minutes.
+        tests:
+          - not_null
+
+      - name: avg_connection_power_kw
+        description: >
+          Average power over the full connection. Non-additive; do not sum
+          session averages.
+
+      - name: time_to_charge_completion_minutes
+        description: >
+          Minutes from connection to valid recorded charge completion. Additive
+          across sessions with valid completion timestamps.
+
+      - name: idle_duration_minutes
+        description: >
+          Minutes from valid charge completion until disconnection. Additive
+          across sessions with valid completion timestamps.
+
+      - name: avg_power_until_completion_kw
+        description: >
+          Average power until valid charge completion. Non-additive; do not sum
+          session averages.
+
+      - name: idle_percentage
+        description: >
+          Idle duration as a percentage of connection duration. Non-additive;
+          do not sum or average session percentages to obtain an overall rate.
+
+      - name: charging_time_status
+        description: Valid, missing, or invalid classification of charge completion time.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['valid', 'missing', 'invalid']
+
+      - name: loaded_at
+        description: Timestamp when the source session record was last loaded or updated.
+        tests:
+          - not_null

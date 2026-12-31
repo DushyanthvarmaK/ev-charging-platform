@@ -1,0 +1,4 @@
+*
+!Dockerfile.etl
+!Dockerfile.etl.dockerignore
+!requirements-dbt.txt

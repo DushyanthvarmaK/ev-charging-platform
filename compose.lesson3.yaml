@@ -1,0 +1,6 @@
+services:
+  api:
+    image: ev-charging-api:lesson2
+    pull_policy: never
+    ports:
+      - "127.0.0.1:8002:8000"

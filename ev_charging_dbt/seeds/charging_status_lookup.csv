@@ -1,0 +1,4 @@
+charging_time_status,status_description
+valid,"Completion timestamp falls within the connection interval."
+invalid,"Completion timestamp falls outside the connection interval."
+missing,"No completion timestamp was recorded."

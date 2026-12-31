@@ -1,0 +1,9 @@
+services:
+  volume-test:
+    image: ev-charging-api:lesson2
+    pull_policy: never
+    volumes:
+      - lesson4_volume:/demo
+
+volumes:
+  lesson4_volume:

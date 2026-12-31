@@ -1,0 +1,23 @@
+FROM apache/airflow:3.4.1
+
+USER root
+RUN mkdir -p /opt/ev_charging/data/raw /opt/ev_charging/data/raw_full \
+    /opt/ev_charging/data/processed /opt/ev_charging_dbt/target \
+    /opt/ev_charging_dbt/logs /opt/airflow/dbt-profiles \
+    && chown -R airflow:0 /opt/ev_charging /opt/ev_charging_dbt \
+       /opt/airflow/dbt-profiles
+
+USER airflow
+RUN python -m venv /opt/airflow/etl-venv \
+    && /opt/airflow/etl-venv/bin/pip install --no-cache-dir \
+       requests \
+       python-dotenv \
+       pandas \
+       "psycopg[binary]"
+
+COPY requirements-dbt.txt /tmp/requirements-dbt.txt
+RUN python -m venv /opt/airflow/dbt-venv \
+    && python -m pip --python /opt/airflow/dbt-venv install --no-cache-dir \
+       -r /tmp/requirements-dbt.txt
+RUN /opt/airflow/dbt-venv/bin/python -c \
+    "import six; from dateutil.parser import parse; from dbt.cli.main import cli; assert six.integer_types"

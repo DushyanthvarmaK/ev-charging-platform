@@ -1,0 +1,19 @@
+version: 2
+
+seeds:
+  - name: charging_status_lookup
+    description: Lookup of charging completion timestamp quality categories.
+    columns:
+      - name: charging_time_status
+        description: Stable status key used by charging session models.
+        tests:
+          - not_null
+          - unique
+          - accepted_values:
+              arguments:
+                values: ['valid', 'invalid', 'missing']
+
+      - name: status_description
+        description: Human-readable meaning of the status.
+        tests:
+          - not_null

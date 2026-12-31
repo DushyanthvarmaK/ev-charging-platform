@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: landing
+    schema: landing
+    description: Validated EV charging data loaded by the Python ETL pipeline.
+
+    tables:
+      - name: charging_sessions
+        description: Individual EV charging sessions from the ACN dataset.

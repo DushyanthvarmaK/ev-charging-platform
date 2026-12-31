@@ -1,0 +1,79 @@
+version: 2
+
+models:
+  - name: stg_charging_sessions
+    description: >
+      Cleaned and renamed charging-session records from landing.charging_sessions.
+      Each row represents one EV charging session.
+
+    columns:
+      - name: record_id
+        description: Unique ACN record identifier.
+        tests:
+          - unique
+          - not_null
+
+      - name: session_id
+        description: Unique charging-session identifier used for conflict handling.
+        tests:
+          - unique
+          - not_null
+
+      - name: station_id
+        description: Identifier of the charging station.
+        tests:
+          - not_null
+
+      - name: space_id
+        description: Identifier of the parking space.
+        tests:
+          - not_null
+
+      - name: site_id
+        description: Integer identifier of the charging site.
+        tests:
+          - not_null
+
+      - name: cluster_id
+        description: Integer identifier of the charging station cluster.
+        tests:
+          - not_null
+
+      - name: connection_time
+        description: UTC timestamp when the vehicle connection began.
+        tests:
+          - not_null
+
+      - name: disconnect_time
+        description: UTC timestamp when the vehicle disconnected.
+        tests:
+          - not_null
+
+      - name: done_charging_time
+        description: UTC timestamp when charging finished, when available.
+
+      - name: energy_kwh
+        description: Total electrical energy delivered in kilowatt-hours.
+        tests:
+          - not_null
+
+      - name: timezone
+        description: Timezone associated with the charging site.
+        tests:
+          - not_null
+
+      - name: user_id
+        description: Identifier of the user, when the session is claimed.
+
+      - name: user_inputs
+        description: Optional JSON object or array containing user-input data.
+
+      - name: duration_minutes
+        description: Calculated charging-session duration in minutes.
+        tests:
+          - not_null
+
+      - name: loaded_at
+        description: Timestamp when the row was loaded or last updated.
+        tests:
+          - not_null

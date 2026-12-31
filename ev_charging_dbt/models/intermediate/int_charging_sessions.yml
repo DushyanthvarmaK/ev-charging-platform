@@ -1,0 +1,308 @@
+version: 2
+
+models:
+  - name: int_charging_sessions
+    description: >
+      Session-level intermediate model with local calendar features, charging
+      power and idle metrics, and explicit handling of missing or invalid
+      done-charging timestamps.
+
+    columns:
+      - name: record_id
+        description: Unique ACN record identifier.
+        tests:
+          - unique
+          - not_null
+
+      - name: session_id
+        description: Unique charging-session identifier.
+        tests:
+          - unique
+          - not_null
+
+      - name: station_id
+        description: Identifier of the charging station.
+        tests:
+          - not_null
+
+      - name: space_id
+        description: Identifier of the parking space.
+        tests:
+          - not_null
+
+      - name: site_id
+        description: Integer identifier of the charging site.
+        tests:
+          - not_null
+
+      - name: cluster_id
+        description: Integer identifier of the charging station cluster.
+        tests:
+          - not_null
+
+      - name: connection_time
+        description: UTC timestamp when the vehicle connection began.
+        tests:
+          - not_null
+
+      - name: disconnect_time
+        description: UTC timestamp when the vehicle disconnected.
+        tests:
+          - not_null
+
+      - name: done_charging_time
+        description: UTC timestamp when charging finished, when available.
+
+      - name: energy_kwh
+        description: Total electrical energy delivered in kilowatt-hours.
+        tests:
+          - not_null
+
+      - name: timezone
+        description: IANA timezone associated with the charging site.
+        tests:
+          - not_null
+
+      - name: user_id
+        description: Identifier of the user, when the session is claimed.
+
+      - name: user_inputs
+        description: Optional JSON data containing user-provided session inputs.
+
+      - name: duration_minutes
+        description: Total time between connection and disconnection in minutes.
+        tests:
+          - not_null
+
+      - name: loaded_at
+        description: Timestamp when the row was loaded or last updated.
+        tests:
+          - not_null
+
+      - name: connection_time_local
+        description: Connection timestamp converted to the charging site's local time.
+        tests:
+          - not_null
+
+      - name: disconnect_time_local
+        description: Disconnection timestamp converted to the charging site's local time.
+        tests:
+          - not_null
+
+      - name: connection_date
+        description: Local calendar date of the vehicle connection.
+        tests:
+          - not_null
+
+      - name: connection_hour
+        description: Local hour of the connection, from 0 through 23.
+        tests:
+          - not_null
+
+      - name: day_of_week
+        description: ISO weekday number of the local connection date, from 1 through 7.
+        tests:
+          - not_null
+
+      - name: day_type
+        description: Whether the local connection date is a Weekday or Weekend.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - Weekday
+                  - Weekend
+
+      - name: charging_time_status
+        description: >
+          Valid when done_charging_time falls within the connection interval,
+          missing when it is absent, and invalid when it falls outside.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - valid
+                  - missing
+                  - invalid
+          - relationships:
+              arguments:
+                to: ref('charging_status_lookup')
+                field: charging_time_status
+
+      - name: avg_connection_power_kw
+        description: Energy divided by total connection duration in hours; null for zero duration.
+
+      - name: time_to_charge_completion_minutes
+        description: Minutes from connection to a valid recorded completion time.
+
+      - name: idle_duration_minutes
+        description: Minutes between valid charging completion and disconnection.
+
+      - name: avg_power_until_completion_kw
+        description: Energy divided by time to valid charging completion in hours.
+
+      - name: idle_percentage
+        description: Idle duration divided by total connection duration, expressed as a percentage.
+
+      - name: done_charging_time_status
+        description: Detailed legacy classification of the recorded completion timestamp.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - not_recorded
+                  - before_connection
+                  - after_disconnect
+                  - within_session
+
+      - name: charging_duration_minutes
+        description: Legacy name for time_to_charge_completion_minutes.
+
+      - name: post_charge_minutes
+        description: Legacy name for idle_duration_minutes.
+
+      - name: is_user_claimed
+        description: Whether the session has a non-empty user identifier.
+        tests:
+          - not_null
+
+unit_tests:
+  - name: test_charging_session_feature_engineering
+    description: Checks local calendar features, charging metrics, and completion-time status.
+    model: int_charging_sessions
+    given:
+      - input: ref('stg_charging_sessions')
+        rows:
+          - record_id: record-valid
+            session_id: session-valid
+            station_id: station-1
+            space_id: space-1
+            site_id: 1
+            cluster_id: 1
+            connection_time: "2024-01-08 16:00:00+00:00"
+            disconnect_time: "2024-01-08 20:00:00+00:00"
+            done_charging_time: "2024-01-08 18:00:00+00:00"
+            energy_kwh: 8.0
+            timezone: America/Los_Angeles
+            user_id: user-1
+            user_inputs: null
+            duration_minutes: 240.0
+            loaded_at: "2024-01-09 00:00:00+00:00"
+          - record_id: record-missing
+            session_id: session-missing
+            station_id: station-1
+            space_id: space-2
+            site_id: 1
+            cluster_id: 1
+            connection_time: "2024-01-07 07:30:00+00:00"
+            disconnect_time: "2024-01-07 08:30:00+00:00"
+            done_charging_time: null
+            energy_kwh: 2.0
+            timezone: America/Los_Angeles
+            user_id: null
+            user_inputs: null
+            duration_minutes: 60.0
+            loaded_at: "2024-01-08 00:00:00+00:00"
+          - record_id: record-invalid-after
+            session_id: session-invalid-after
+            station_id: station-1
+            space_id: space-3
+            site_id: 1
+            cluster_id: 1
+            connection_time: "2024-01-08 16:00:00+00:00"
+            disconnect_time: "2024-01-08 20:00:00+00:00"
+            done_charging_time: "2024-01-08 21:00:00+00:00"
+            energy_kwh: 8.0
+            timezone: America/Los_Angeles
+            user_id: null
+            user_inputs: null
+            duration_minutes: 240.0
+            loaded_at: "2024-01-09 00:00:00+00:00"
+          - record_id: record-invalid-before
+            session_id: session-invalid-before
+            station_id: station-1
+            space_id: space-4
+            site_id: 1
+            cluster_id: 1
+            connection_time: "2024-01-08 16:00:00+00:00"
+            disconnect_time: "2024-01-08 20:00:00+00:00"
+            done_charging_time: "2024-01-08 15:00:00+00:00"
+            energy_kwh: 8.0
+            timezone: America/Los_Angeles
+            user_id: null
+            user_inputs: null
+            duration_minutes: 240.0
+            loaded_at: "2024-01-09 00:00:00+00:00"
+    expect:
+      rows:
+        - session_id: session-valid
+          connection_time_local: "2024-01-08 08:00:00"
+          disconnect_time_local: "2024-01-08 12:00:00"
+          connection_date: "2024-01-08"
+          connection_hour: 8
+          day_of_week: 1
+          day_type: Weekday
+          charging_time_status: valid
+          avg_connection_power_kw: 2.0
+          time_to_charge_completion_minutes: 120.0
+          idle_duration_minutes: 120.0
+          avg_power_until_completion_kw: 4.0
+          idle_percentage: 50.0
+          done_charging_time_status: within_session
+          charging_duration_minutes: 120.0
+          post_charge_minutes: 120.0
+          is_user_claimed: true
+        - session_id: session-missing
+          connection_time_local: "2024-01-06 23:30:00"
+          disconnect_time_local: "2024-01-07 00:30:00"
+          connection_date: "2024-01-06"
+          connection_hour: 23
+          day_of_week: 6
+          day_type: Weekend
+          charging_time_status: missing
+          avg_connection_power_kw: 2.0
+          time_to_charge_completion_minutes: null
+          idle_duration_minutes: null
+          avg_power_until_completion_kw: null
+          idle_percentage: null
+          done_charging_time_status: not_recorded
+          charging_duration_minutes: null
+          post_charge_minutes: null
+          is_user_claimed: false
+        - session_id: session-invalid-after
+          connection_time_local: "2024-01-08 08:00:00"
+          disconnect_time_local: "2024-01-08 12:00:00"
+          connection_date: "2024-01-08"
+          connection_hour: 8
+          day_of_week: 1
+          day_type: Weekday
+          charging_time_status: invalid
+          avg_connection_power_kw: 2.0
+          time_to_charge_completion_minutes: null
+          idle_duration_minutes: null
+          avg_power_until_completion_kw: null
+          idle_percentage: null
+          done_charging_time_status: after_disconnect
+          charging_duration_minutes: null
+          post_charge_minutes: null
+          is_user_claimed: false
+        - session_id: session-invalid-before
+          connection_time_local: "2024-01-08 08:00:00"
+          disconnect_time_local: "2024-01-08 12:00:00"
+          connection_date: "2024-01-08"
+          connection_hour: 8
+          day_of_week: 1
+          day_type: Weekday
+          charging_time_status: invalid
+          avg_connection_power_kw: 2.0
+          time_to_charge_completion_minutes: null
+          idle_duration_minutes: null
+          avg_power_until_completion_kw: null
+          idle_percentage: null
+          done_charging_time_status: before_connection
+          charging_duration_minutes: null
+          post_charge_minutes: null
+          is_user_claimed: false
