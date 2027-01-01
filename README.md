@@ -120,8 +120,11 @@ The Python CI workflow runs on pushes to `main`, pull requests targeting
 `main`, and when manually triggered. It installs the project dependencies
 and runs `python -m pytest tests -q` on an Ubuntu runner.
 
-The current tests use mocks where needed. They do not build the Docker image
-or verify running PostgreSQL, Airflow, or MLflow services.
+The current tests use mocks where needed. The workflow also builds the API
+Docker image and checks its `/health` endpoint. After a successful push to
+`main`, it publishes the image to GitHub Container Registry with a
+commit-specific tag. It does not verify live PostgreSQL, Airflow, or MLflow
+services.
 
 ## Public release notes
 

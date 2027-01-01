@@ -33,3 +33,77 @@ jobs:
 
       - name: Run tests
         run: python -m pytest tests -q
+
+  docker-build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build API Docker image
+        run: |
+          docker build \
+            --file Dockerfile \
+            --tag ev-charging-api:ci \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            .
+
+      - name: Smoke test API container
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run -d \
+            --name ev-api-ci \
+            -p 127.0.0.1:8000:8000 \
+            ev-charging-api:ci
+
+          ready=false
+
+          for i in {1..20}; do
+            if curl -fs http://127.0.0.1:8000/health > /tmp/ev-health.json; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$ready" != "true" ]; then
+            docker logs ev-api-ci
+            exit 1
+          fi
+
+          python3 -c 'import json; data=json.load(open("/tmp/ev-health.json")); assert data == {"status": "ok", "service": "ev-charging-api"}, data; print(data)'
+
+      - name: Clean up test container
+        if: always()
+        run: docker rm -f ev-api-ci > /dev/null 2>&1 || true
+
+      - name: Publish image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          IMAGE="ghcr.io/dushyanthvarmak/ev-charging-platform:sha-${GITHUB_SHA}"
+
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io \
+            -u "$GITHUB_ACTOR" \
+            --password-stdin
+
+          docker tag ev-charging-api:ci "$IMAGE"
+          docker push "$IMAGE"
+
+          echo "Published image: $IMAGE"
